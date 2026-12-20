@@ -1,0 +1,106 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EMT Madrid",
+        "description": "Introduce tu cuenta de EMT MobilityLabs. Después podrás añadir paradas desde Configurar.",
+        "data": {
+          "email": "Email",
+          "password": "Contraseña"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Renovar acceso",
+        "description": "Introduce la contraseña de {email}.",
+        "data": {
+          "password": "Contraseña"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "EMT no responde o ha enviado datos inesperados. Vuelve a intentarlo.",
+      "invalid_auth": "EMT ha rechazado las credenciales.",
+      "quota": "Cuota agotada. Vuelve a intentarlo más tarde."
+    },
+    "abort": {
+      "already_configured": "Esta cuenta ya está configurada.",
+      "reauth_successful": "Cuenta reautenticada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Gestionar paradas",
+        "menu_options": {
+          "add": "Añadir parada",
+          "edit": "Cambiar líneas de una parada",
+          "remove": "Eliminar parada"
+        }
+      },
+      "add": {
+        "title": "Añadir parada",
+        "data": {
+          "line": "Buscar línea"
+        }
+      },
+      "direction": {
+        "title": "Elegir sentido",
+        "data": {
+          "direction": "Dirección a"
+        }
+      },
+      "stop": {
+        "title": "Elegir parada",
+        "data": {
+          "stop": "Número y nombre"
+        }
+      },
+      "edit": {
+        "title": "Cambiar líneas de una parada",
+        "data": {
+          "stop": "Parada"
+        }
+      },
+      "remove": {
+        "title": "Eliminar parada",
+        "data": {
+          "stop": "Parada que quieres eliminar"
+        }
+      },
+      "lines": {
+        "title": "Líneas en {stop}",
+        "data": {
+          "lines": "Líneas que quieres seguir"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "EMT no responde o ha enviado datos inesperados. Vuelve a intentarlo.",
+      "invalid_auth": "EMT ha rechazado las credenciales.",
+      "quota": "Cuota agotada. Vuelve a intentarlo más tarde.",
+      "no_results": "EMT no devuelve resultados para esta selección.",
+      "select_lines": "Selecciona al menos una línea."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "incidents": {
+        "name": "EMT Madrid · Incidencias vigentes"
+      }
+    },
+    "event": {
+      "incident": {
+        "name": "EMT Madrid · Cambios en incidencias",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new": "Nueva",
+              "updated": "Actualizada",
+              "ended": "Finalizada"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+blueprint:
+  name: EMT Madrid · Notificar incidencias nuevas
+  description: Envía cada nuevo aviso de las líneas seguidas al móvil. Toca la notificación para abrir el enlace publicado por EMT.
+  domain: automation
+  input:
+    phone:
+      name: Móvil
+      selector:
+        device:
+          integration: mobile_app
+triggers:
+  - trigger: event
+    event_type: emt_madrid_incident
+    event_data:
+      change: new
+actions:
+  - device_id: !input phone
+    domain: mobile_app
+    type: notify
+    title: "EMT · {{ trigger.event.data.monitored_lines | join(', ') }}"
+    message: "{{ trigger.event.data.title }} — {{ trigger.event.data.description }}"
+    data: >-
+      {{ {'url': trigger.event.data.url, 'clickAction': trigger.event.data.url}
+         if trigger.event.data.url else {} }}
+mode: queued
+max: 100
