@@ -7,6 +7,6 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/fherreror/ha-emt-madrid/issues",
-  "requirements": ["defusedxml==0.7.1"],
+  "requirements": ["defusedxml>=0.7.1"],
   "version": "0.1.0"
 }

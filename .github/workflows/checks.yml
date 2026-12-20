@@ -11,7 +11,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements-test.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q --cov=custom_components.emt_madrid --cov-fail-under=95
   hassfest:
     runs-on: ubuntu-latest
     steps:

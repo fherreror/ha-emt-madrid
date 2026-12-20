@@ -196,3 +196,199 @@ async def test_incident_lifecycle(hass):
     assert [e["change"] for e in changes] == ["new", "updated", "ended"]
     assert changes[0]["monitored_lines"] == ["19", "27"]
     assert changes[0]["url"] == "https://example.org/a.pdf"
+
+
+def transport(*replies):
+    session = MagicMock()
+    responses = []
+    for status, body in replies:
+        response = MagicMock(status=status)
+        response.headers = {}
+        response.json = AsyncMock(return_value=body)
+        ctx = MagicMock()
+        ctx.__aenter__.return_value = response
+        responses.append(ctx)
+    session.request.side_effect = responses
+    return Client(session, **DATA)
+
+
+async def test_catalogue_route_and_stop_contract():
+    client = transport(
+        (200, {"code": "0001", "data": [{"accessToken": "mock"}]}),
+        (
+            200,
+            {
+                "code": "00",
+                "data": [{"line": "027", "label": "27", "nameA": "A", "nameB": "B"}],
+            },
+        ),
+        (
+            200,
+            {
+                "code": "00",
+                "data": [
+                    {
+                        "line": "027",
+                        "stops": [
+                            {"stop": 72, "name": "First"},
+                            {"stop": 4, "name": "Last"},
+                        ],
+                    }
+                ],
+            },
+        ),
+        (
+            200,
+            {
+                "code": "00",
+                "data": [
+                    {
+                        "stopId": 72,
+                        "lines": [{"label": "27"}, {"label": "001"}, {"label": "27"}],
+                    }
+                ],
+            },
+        ),
+    )
+    assert (await client.catalog())["027"]["label"] == "27"
+    assert list((await client.stops("027", "1")).items()) == [
+        ("72", "First"),
+        ("4", "Last"),
+    ]
+    assert await client.stop_lines("72") == ["27", "001"]
+    assert client.session.request.call_count == 4
+
+
+@pytest.mark.parametrize("reply", [(429, {}), (200, {"code": "98"})])
+async def test_throttle_shared_session(reply):
+    from custom_components.emt_madrid.api import QuotaExceeded
+
+    client = transport(reply)
+    for _ in range(2):
+        with pytest.raises(QuotaExceeded):
+            await client.authenticate()
+    assert client.session.request.call_count == 1
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [((401, {}), InvalidAuth), ((503, {}), EMTError), ((200, []), EMTError)],
+)
+async def test_http_errors(reply, error):
+    with pytest.raises(error) as exc:
+        await transport(reply).authenticate()
+    assert type(exc.value) is error
+
+
+async def test_repeated_token_rejection():
+    client = transport(
+        (401, {}), (200, {"code": "01", "data": [{"accessToken": "new"}]}), (401, {})
+    )
+    client.token = "old"
+    with pytest.raises(EMTError, match="renewal failed"):
+        await client.arrivals("72")
+    assert client.token is None
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "data"),
+    [
+        ("catalog", (), [{"label": "27"}]),
+        ("stops", ("027", "1"), [{}]),
+        ("stop_lines", ("72",), []),
+        ("arrivals", ("72",), [{"Arrive": None}]),
+        ("arrivals", ("72",), ["invalid"]),
+        ("arrivals", ("72",), None),
+    ],
+)
+async def test_malformed_data(method, args, data):
+    client = transport((200, {"code": "00", "data": data}))
+    client.token = "mock"
+    with pytest.raises(EMTError):
+        await getattr(client, method)(*args)
+
+
+async def test_reauth_recovers_existing_entry(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=DATA["email"])
+    entry.add_to_hass(hass)
+    with patch.object(Client, "authenticate", side_effect=InvalidAuth("rejected")):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        flow_id = hass.config_entries.flow.async_progress()[0]["flow_id"]
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, {"password": "old"}
+        )
+        assert result["errors"] == {"base": "invalid_auth"}
+    with patch.object(Client, "authenticate", return_value="new"):
+        result = await hass.config_entries.flow.async_configure(
+            flow_id, {"password": "changed"}
+        )
+        await hass.async_block_till_done()
+        assert result["reason"] == "reauth_successful"
+        assert entry.data["password"] == "changed"
+        assert entry.state is ConfigEntryState.LOADED
+        from custom_components.emt_madrid.diagnostics import (
+            async_get_config_entry_diagnostics,
+        )
+
+        diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+        assert not set(diagnostics).intersection(DATA)
+        assert diagnostics["configured_stops"] == 0
+
+
+async def test_arrival_failure_does_not_remove_entities(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=DATA,
+        options={"stops": {"72": {"name": "Test", "lines": ["27"]}}},
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch.object(Client, "authenticate", return_value="mock"),
+        patch.object(
+            Client,
+            "arrivals",
+            side_effect=[EMTError("temporary"), {"27": [{"estimateArrive": 999999}]}],
+        ),
+        patch(
+            f"{ROOT}.coordinator.AlertsCoordinator._async_update_data", return_value=[]
+        ),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        entity = er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_stop_72_27"
+        )
+        assert hass.states.get(entity).state == "unavailable"
+        await entry.runtime_data.stops["72"].async_refresh()
+        assert hass.states.get(entity).state == "45"
+        assert hass.states.get(entity).attributes["estimate_is_lower_bound"]
+        hass.bus.async_fire(
+            "emt_madrid_incident",
+            {"entry_id": entry.entry_id, "change": "new", "id": "a", "url": None},
+        )
+        await hass.async_block_till_done()
+        entity = er.async_get(hass).async_get_entity_id(
+            "event", DOMAIN, f"{entry.entry_id}_incident_event"
+        )
+        assert hass.states.get(entity).attributes["event_type"] == "new"
+
+
+async def test_user_login_errors(hass):
+    from custom_components.emt_madrid.api import QuotaExceeded
+
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": "user"})
+    for error, key in [
+        (QuotaExceeded("quota"), "quota"),
+        (EMTError("temporary"), "cannot_connect"),
+    ]:
+        with patch.object(Client, "authenticate", side_effect=error):
+            result = await flow.async_configure(result["flow_id"], DATA)
+            assert result["errors"] == {"base": key}
+
+
+@pytest.mark.parametrize("raw", [b"<html/>", b"<rss><channel><item/></channel></rss>"])
+def test_invalid_feed_is_not_an_empty_snapshot(raw):
+    with pytest.raises(ValueError):
+        parse_feed(raw)
