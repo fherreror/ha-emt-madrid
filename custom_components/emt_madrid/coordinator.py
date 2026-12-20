@@ -6,7 +6,6 @@ from typing import Any
 from xml.etree.ElementTree import ParseError
 
 from aiohttp import ClientError, ClientSession
-from defusedxml.common import DefusedXmlException
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -85,7 +84,6 @@ class AlertsCoordinator(DataUpdateCoordinator[list[FollowedNotice]]):
             TimeoutError,
             ValueError,
             ParseError,
-            DefusedXmlException,
         ) as err:
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="feed_unavailable"

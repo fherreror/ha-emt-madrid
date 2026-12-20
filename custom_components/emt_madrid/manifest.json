@@ -1,13 +1,17 @@
 {
   "domain": "emt_madrid",
   "name": "EMT Madrid",
-  "categories": ["vehicles_transport.public_transport"],
-  "codeowners": ["@fherreror"],
+  "categories": [
+    "vehicles_transport.public_transport"
+  ],
+  "codeowners": [
+    "@fherreror"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/fherreror/ha-emt-madrid",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/fherreror/ha-emt-madrid/issues",
-  "requirements": ["defusedxml>=0.7.1"],
+  "requirements": [],
   "version": "0.2.0"
 }

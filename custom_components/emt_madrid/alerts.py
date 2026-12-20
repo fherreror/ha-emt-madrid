@@ -4,8 +4,7 @@ from datetime import datetime
 from html.parser import HTMLParser
 from typing import TypedDict
 from urllib.parse import urlsplit
-
-from defusedxml.ElementTree import fromstring
+from xml.etree.ElementTree import TreeBuilder, XMLParser, fromstring
 
 from .api import MADRID
 
@@ -32,6 +31,13 @@ class Snapshot(TypedDict):
     incidents: dict[str, FollowedNotice]
 
 
+class FeedTreeBuilder(TreeBuilder):
+    """Service notices use plain RSS. Reject DTDs before processing item data."""
+
+    def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
+        raise ValueError("Unexpected document type in EMT feed")
+
+
 class PlainText(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -52,7 +58,9 @@ def timestamp(value: str | None) -> str | None:
 
 
 def parse_feed(raw: bytes) -> dict[str, Notice]:
-    channel = fromstring(raw).find("channel")
+    channel = fromstring(raw, parser=XMLParser(target=FeedTreeBuilder())).find(
+        "channel"
+    )
     if channel is None:
         raise ValueError("Missing RSS channel")
     notices: dict[str, Notice] = {}

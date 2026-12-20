@@ -506,3 +506,8 @@ async def test_existing_entity_survives_upgrade_and_device_is_removed(hass):
         await hass.async_block_till_done()
         assert registry.async_get(legacy.entity_id) is None
         assert dr.async_get(hass).async_get(device.id) is None
+
+
+def test_feed_rejects_doctype():
+    with pytest.raises(ValueError, match="document type"):
+        parse_feed(b"<!DOCTYPE rss><rss><channel/></rss>")

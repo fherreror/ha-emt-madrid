@@ -7,7 +7,7 @@ rules:
   common-modules: done
   config-flow: done
   config-flow-test-coverage: done  # CI checks every executable line in config_flow.py.
-  dependency-transparency: {status: todo, comment: Verify upstream build and publication provenance of the XML dependency before proposing inclusion in Core.}
+  dependency-transparency: {status: exempt, comment: No additional runtime packages. Uses the HA web session and the Python standard library.}
   docs-actions: {status: exempt, comment: No custom service actions.}
   docs-conditions: {status: exempt, comment: No custom condition platform.}
   docs-high-level-description: done
