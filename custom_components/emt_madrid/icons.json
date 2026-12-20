@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "sensor": {
+      "arrival": {
+        "default": "mdi:bus-clock"
+      },
+      "incidents": {
+        "default": "mdi:bus-alert"
+      }
+    },
+    "event": {
+      "incident": {
+        "default": "mdi:bus-alert"
+      }
+    }
+  }
+}

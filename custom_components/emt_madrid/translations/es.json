@@ -7,10 +7,21 @@
         "data": {
           "email": "Email",
           "password": "Contraseña"
+        },
+        "data_description": {
+          "email": "Correo de la cuenta activada en MobilityLabs.",
+          "password": "Contraseña de esa cuenta."
         }
       },
       "reauth_confirm": {
         "title": "Renovar acceso",
+        "description": "Introduce la contraseña de {email}.",
+        "data": {
+          "password": "Contraseña"
+        }
+      },
+      "reconfigure": {
+        "title": "Actualizar contraseña",
         "description": "Introduce la contraseña de {email}.",
         "data": {
           "password": "Contraseña"
@@ -24,7 +35,8 @@
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada.",
-      "reauth_successful": "Cuenta reautenticada."
+      "reauth_successful": "Cuenta reautenticada.",
+      "reconfigure_successful": "Contraseña actualizada."
     }
   },
   "options": {
@@ -85,12 +97,15 @@
   "entity": {
     "sensor": {
       "incidents": {
-        "name": "EMT Madrid · Incidencias vigentes"
+        "name": "Incidencias vigentes"
+      },
+      "arrival": {
+        "name": "Autobús {line}"
       }
     },
     "event": {
       "incident": {
-        "name": "EMT Madrid · Cambios en incidencias",
+        "name": "Cambios en incidencias",
         "state_attributes": {
           "event_type": {
             "state": {
@@ -101,6 +116,20 @@
           }
         }
       }
+    }
+  },
+  "exceptions": {
+    "quota": {
+      "message": "EMT ha limitado el número de consultas. Se volverá a intentar más tarde."
+    },
+    "invalid_auth": {
+      "message": "EMT ha rechazado las credenciales de la cuenta."
+    },
+    "api_unavailable": {
+      "message": "No se han podido obtener datos válidos de EMT."
+    },
+    "feed_unavailable": {
+      "message": "No se ha podido actualizar el canal de incidencias de EMT."
     }
   }
 }

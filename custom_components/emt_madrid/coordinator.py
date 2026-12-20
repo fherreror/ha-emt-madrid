@@ -2,23 +2,30 @@
 
 import logging
 from datetime import datetime, timedelta
+from typing import Any
 from xml.etree.ElementTree import ParseError
 
-from aiohttp import ClientError
-from defusedxml.common import DefusedXmlException
+from aiohttp import ClientError, ClientSession
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .alerts import FEED, parse_feed, phase
+from .alerts import FEED, FollowedNotice, Snapshot, parse_feed, phase
 from .api import MADRID, TIMEOUT, Client, EMTError, InvalidAuth
 from .const import DOMAIN, INCIDENT_EVENT
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ArrivalsCoordinator(DataUpdateCoordinator):
-    def __init__(self, hass, entry, client: Client, stop: str):
+type Arrivals = dict[str, list[dict[str, Any]]]
+
+
+class ArrivalsCoordinator(DataUpdateCoordinator[Arrivals]):
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, client: Client, stop: str
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -29,17 +36,27 @@ class ArrivalsCoordinator(DataUpdateCoordinator):
         self.client = client
         self.stop = stop
 
-    async def _async_update_data(self):
+    async def _async_update_data(self) -> Arrivals:
         try:
             return await self.client.arrivals(self.stop)
         except InvalidAuth as err:
-            raise ConfigEntryAuthFailed("EMT rejected the account") from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="invalid_auth"
+            ) from err
         except EMTError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key=err.translation_key
+            ) from err
 
 
-class AlertsCoordinator(DataUpdateCoordinator):
-    def __init__(self, hass, entry, session, lines):
+class AlertsCoordinator(DataUpdateCoordinator[list[FollowedNotice]]):
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        session: ClientSession,
+        lines: set[str],
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -49,12 +66,12 @@ class AlertsCoordinator(DataUpdateCoordinator):
         )
         self.session = session
         self.lines = set(lines)
-        self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.incidents")
-        self.previous = None
+        self.store = Store[Snapshot](hass, 1, f"{DOMAIN}.{entry.entry_id}.incidents")
+        self.previous: Snapshot | None = None
         self.loaded = False
         self.entry_id = entry.entry_id
 
-    async def _async_update_data(self):
+    async def _async_update_data(self) -> list[FollowedNotice]:
         if not self.lines:
             return []
         try:
@@ -67,20 +84,21 @@ class AlertsCoordinator(DataUpdateCoordinator):
             TimeoutError,
             ValueError,
             ParseError,
-            DefusedXmlException,
         ) as err:
-            raise UpdateFailed("EMT incident feed unavailable") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="feed_unavailable"
+            ) from err
         if not self.loaded:
             self.previous = await self.store.async_load()
             self.loaded = True
         now = datetime.now(MADRID)
-        current = {}
+        current: dict[str, FollowedNotice] = {}
         for guid, notice in notices.items():
             watched = sorted(self.lines.intersection(notice["lines"]))
             status = phase(notice, now)
             if watched and status != "ended":
                 current[guid] = {**notice, "monitored_lines": watched, "status": status}
-        snapshot = {"lines": sorted(self.lines), "incidents": current}
+        snapshot: Snapshot = {"lines": sorted(self.lines), "incidents": current}
         if snapshot != self.previous:
             old = self.previous
             await self.store.async_save(snapshot)
@@ -96,7 +114,7 @@ class AlertsCoordinator(DataUpdateCoordinator):
                         self.emit("ended", {**item, "status": "ended"})
         return [item for item in current.values() if item["status"] == "active"]
 
-    def emit(self, kind, incident):
+    def emit(self, kind: str, incident: FollowedNotice) -> None:
         self.hass.bus.async_fire(
             INCIDENT_EVENT,
             {

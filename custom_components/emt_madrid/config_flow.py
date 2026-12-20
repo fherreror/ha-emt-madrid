@@ -1,7 +1,10 @@
 """Configure an account and choose monitored lines for each physical stop."""
 
+from typing import Any, TypedDict, cast
+
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -18,7 +21,12 @@ from .api import Client, EMTError, InvalidAuth, QuotaExceeded
 from .const import DOMAIN
 
 
-def choose(options, multiple=False):
+class StopSettings(TypedDict):
+    name: str
+    lines: list[str]
+
+
+def choose(options: dict[str, str], multiple: bool = False) -> SelectSelector:
     return SelectSelector(
         SelectSelectorConfig(
             options=[
@@ -31,7 +39,7 @@ def choose(options, multiple=False):
     )
 
 
-def failure(error):
+def failure(error: EMTError) -> str:
     if isinstance(error, InvalidAuth):
         return "invalid_auth"
     if isinstance(error, QuotaExceeded):
@@ -45,7 +53,9 @@ PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 class EMTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
-    async def async_step_user(self, user_input=None):
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors = {}
         if user_input is not None:
             data = {**user_input, "email": user_input["email"].strip()}
@@ -70,12 +80,27 @@ class EMTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_reauth(self, entry_data):
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
-    async def async_step_reauth_confirm(self, user_input=None):
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._credentials(
+            "reauth_confirm", self._get_reauth_entry(), user_input
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._credentials(
+            "reconfigure", self._get_reconfigure_entry(), user_input
+        )
+
+    async def _credentials(
+        self, step: str, entry: ConfigEntry, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
         errors = {}
-        entry = self._get_reauth_entry()
         if user_input is not None:
             try:
                 await Client(
@@ -90,7 +115,7 @@ class EMTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     entry, data_updates=user_input
                 )
         return self.async_show_form(
-            step_id="reauth_confirm",
+            step_id=step,
             data_schema=vol.Schema(
                 {
                     vol.Required("password"): PASSWORD,
@@ -102,22 +127,22 @@ class EMTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
+    def async_get_options_flow(config_entry: ConfigEntry) -> config_entries.OptionsFlow:
         return StopOptions()
 
 
 class StopOptions(config_entries.OptionsFlow):
-    def __init__(self):
-        self.catalog = {}
-        self.stations = {}
+    def __init__(self) -> None:
+        self.catalog: dict[str, dict[str, Any]] = {}
+        self.stations: dict[str, str] = {}
         self.line = ""
         self.stop = ""
         self.name = ""
-        self.choices = []
-        self._client = None
+        self.choices: list[str] = []
+        self._client: Client | None = None
 
     @property
-    def client(self):
+    def client(self) -> Client:
         if self._client is None:
             runtime = getattr(self.config_entry, "runtime_data", None)
             self._client = (
@@ -131,16 +156,20 @@ class StopOptions(config_entries.OptionsFlow):
         return self._client
 
     @property
-    def saved(self):
-        return self.config_entry.options.get("stops", {})
+    def saved(self) -> dict[str, StopSettings]:
+        return cast(dict[str, StopSettings], self.config_entry.options.get("stops", {}))
 
-    async def async_step_init(self, user_input=None):
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         options = ["add"]
         if self.saved:
             options.extend(["edit", "remove"])
         return self.async_show_menu(step_id="init", menu_options=options)
 
-    async def async_step_add(self, user_input=None):
+    async def async_step_add(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors = {}
         try:
             if not self.catalog:
@@ -161,7 +190,9 @@ class StopOptions(config_entries.OptionsFlow):
             step_id="add", data_schema=vol.Schema(schema), errors=errors
         )
 
-    async def async_step_direction(self, user_input=None):
+    async def async_step_direction(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         line = self.catalog[self.line]
         directions = {
             "1": (line.get("nameB") or "").strip() or "B",
@@ -189,15 +220,21 @@ class StopOptions(config_entries.OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_stop(self, user_input=None):
+    async def async_step_stop(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         return await self._pick_stop("stop", self.stations, user_input)
 
-    async def async_step_edit(self, user_input=None):
+    async def async_step_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         return await self._pick_stop(
             "edit", {k: v["name"] for k, v in self.saved.items()}, user_input
         )
 
-    async def _pick_stop(self, step, stations, user_input):
+    async def _pick_stop(
+        self, step: str, stations: dict[str, str], user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
         errors = {}
         if user_input and user_input["stop"] in stations:
             self.stop = user_input["stop"]
@@ -222,7 +259,9 @@ class StopOptions(config_entries.OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_lines(self, user_input=None):
+    async def async_step_lines(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors = {}
         if user_input is not None:
             lines = list(dict.fromkeys(user_input["lines"]))
@@ -231,11 +270,9 @@ class StopOptions(config_entries.OptionsFlow):
                     {**self.saved, self.stop: {"name": self.name, "lines": lines}}
                 )
             errors["base"] = "select_lines"
-        default = [
-            x
-            for x in self.saved.get(self.stop, {}).get("lines", [])
-            if x in self.choices
-        ]
+        saved_stop = self.saved.get(self.stop)
+        selected = saved_stop["lines"] if saved_stop else []
+        default = [x for x in selected if x in self.choices]
         return self.async_show_form(
             step_id="lines",
             description_placeholders={"stop": f"{self.stop} · {self.name}"},
@@ -249,7 +286,9 @@ class StopOptions(config_entries.OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_remove(self, user_input=None):
+    async def async_step_remove(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if user_input and user_input["stop"] in self.saved:
             return self.finish(
                 {k: v for k, v in self.saved.items() if k != user_input["stop"]}
@@ -265,7 +304,7 @@ class StopOptions(config_entries.OptionsFlow):
             ),
         )
 
-    def finish(self, stops):
+    def finish(self, stops: dict[str, StopSettings]) -> ConfigFlowResult:
         return self.async_create_entry(
             title="", data={**self.config_entry.options, "stops": stops}
         )

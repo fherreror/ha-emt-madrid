@@ -2,13 +2,40 @@
 
 from datetime import datetime
 from html.parser import HTMLParser
+from typing import TypedDict
 from urllib.parse import urlsplit
-
-from defusedxml.ElementTree import fromstring
+from xml.etree.ElementTree import TreeBuilder, XMLParser, fromstring
 
 from .api import MADRID
 
 FEED = "https://servicios.emtmadrid.es:8443/rss/emtrss.xml"
+
+
+class Notice(TypedDict):
+    id: str
+    title: str | None
+    description: str
+    url: str | None
+    lines: list[str]
+    start: str | None
+    end: str | None
+
+
+class FollowedNotice(Notice):
+    monitored_lines: list[str]
+    status: str
+
+
+class Snapshot(TypedDict):
+    lines: list[str]
+    incidents: dict[str, FollowedNotice]
+
+
+class FeedTreeBuilder(TreeBuilder):
+    """Service notices use plain RSS. Reject DTDs before processing item data."""
+
+    def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
+        raise ValueError("Unexpected document type in EMT feed")
 
 
 class PlainText(HTMLParser):
@@ -30,11 +57,13 @@ def timestamp(value: str | None) -> str | None:
     )
 
 
-def parse_feed(raw: bytes) -> dict[str, dict]:
-    channel = fromstring(raw).find("channel")
+def parse_feed(raw: bytes) -> dict[str, Notice]:
+    channel = fromstring(raw, parser=XMLParser(target=FeedTreeBuilder())).find(
+        "channel"
+    )
     if channel is None:
         raise ValueError("Missing RSS channel")
-    notices = {}
+    notices: dict[str, Notice] = {}
     for item in channel.findall("item"):
         guid = (item.findtext("guid") or "").strip()
         if not guid:
@@ -63,7 +92,7 @@ def parse_feed(raw: bytes) -> dict[str, dict]:
     return notices
 
 
-def phase(notice: dict, now: datetime) -> str:
+def phase(notice: Notice, now: datetime) -> str:
     if notice["end"] and now >= datetime.fromisoformat(notice["end"]):
         return "ended"
     if notice["start"] and now < datetime.fromisoformat(notice["start"]):
