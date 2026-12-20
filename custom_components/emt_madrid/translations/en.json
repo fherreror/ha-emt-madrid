@@ -7,10 +7,21 @@
         "data": {
           "email": "Email",
           "password": "Password"
+        },
+        "data_description": {
+          "email": "Email of your activated MobilityLabs account.",
+          "password": "Password for that account."
         }
       },
       "reauth_confirm": {
         "title": "Renew access",
+        "description": "Enter the password for {email}.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Update password",
         "description": "Enter the password for {email}.",
         "data": {
           "password": "Password"
@@ -24,7 +35,8 @@
     },
     "abort": {
       "already_configured": "This account is already configured.",
-      "reauth_successful": "Account reauthenticated."
+      "reauth_successful": "Account reauthenticated.",
+      "reconfigure_successful": "Password updated."
     }
   },
   "options": {
@@ -85,12 +97,15 @@
   "entity": {
     "sensor": {
       "incidents": {
-        "name": "EMT Madrid active incidents"
+        "name": "Active incidents"
+      },
+      "arrival": {
+        "name": "Bus {line}"
       }
     },
     "event": {
       "incident": {
-        "name": "EMT Madrid incident changes",
+        "name": "Incident changes",
         "state_attributes": {
           "event_type": {
             "state": {
@@ -101,6 +116,20 @@
           }
         }
       }
+    }
+  },
+  "exceptions": {
+    "quota": {
+      "message": "EMT has limited the number of requests. A retry will follow."
+    },
+    "invalid_auth": {
+      "message": "EMT rejected the account credentials."
+    },
+    "api_unavailable": {
+      "message": "Could not retrieve valid data from EMT."
+    },
+    "feed_unavailable": {
+      "message": "Could not update the EMT incident feed."
     }
   }
 }

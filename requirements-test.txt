@@ -1,3 +1,6 @@
 pytest-homeassistant-custom-component==0.13.285
 pycares<5
 defusedxml==0.7.1
+
+mypy==1.19.1
+types-defusedxml==0.7.0.20260504

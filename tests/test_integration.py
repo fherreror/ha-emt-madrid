@@ -392,3 +392,117 @@ async def test_user_login_errors(hass):
 def test_invalid_feed_is_not_an_empty_snapshot(raw):
     with pytest.raises(ValueError):
         parse_feed(raw)
+
+
+async def test_reconfigure_password_preserves_entry(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=DATA["email"])
+    entry.add_to_hass(hass)
+    with patch.object(Client, "authenticate", return_value="session"):
+        await hass.config_entries.async_setup(entry.entry_id)
+        flow = hass.config_entries.flow
+        r = await flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        r = await flow.async_configure(r["flow_id"], {"password": "updated"})
+        await hass.async_block_till_done()
+        assert r["reason"] == "reconfigure_successful"
+        assert entry.data == {**DATA, "password": "updated"}
+        assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_options_retry_catalogue_stops_and_lines(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=DATA,
+        options={"stops": {"42": {"name": "Stop", "lines": ["27"]}}},
+    )
+    entry.add_to_hass(hass)
+    from custom_components.emt_madrid.coordinator import AlertsCoordinator
+
+    with (
+        patch.object(Client, "authenticate", return_value="token"),
+        patch.object(Client, "arrivals", return_value={}),
+        patch.object(AlertsCoordinator, "_async_update_data", return_value=[]),
+        patch.object(
+            Client,
+            "catalog",
+            side_effect=[
+                EMTError(),
+                {},
+                {"027": {"label": "27", "nameA": "A", "nameB": "B"}},
+            ],
+        ),
+        patch.object(Client, "stops", side_effect=[EMTError(), {}, {"42": "Stop"}]),
+        patch.object(
+            Client,
+            "stop_lines",
+            side_effect=[EMTError(), [], ["27", "19"], ["27", "19"]],
+        ),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        flow = hass.config_entries.options
+        r = await flow.async_init(entry.entry_id)
+        fid = r["flow_id"]
+        for data, step, error in [
+            ({"next_step_id": "add"}, "add", "cannot_connect"),
+            ({}, "add", "no_results"),
+            ({}, "add", None),
+            ({"line": "027"}, "direction", None),
+            ({"direction": "1"}, "direction", "cannot_connect"),
+            ({"direction": "1"}, "direction", "no_results"),
+            ({"direction": "1"}, "stop", None),
+            ({"stop": "42"}, "stop", "cannot_connect"),
+            ({"stop": "42"}, "stop", "no_results"),
+            ({"stop": "42"}, "lines", None),
+            ({"lines": []}, "lines", "select_lines"),
+        ]:
+            result = await flow.async_configure(fid, data)
+            assert result["step_id"] == step
+            assert (result.get("errors") or {}).get("base") == error
+        await flow.async_configure(fid, {"lines": ["19"]})
+        await hass.async_block_till_done()
+        r = await flow.async_init(entry.entry_id)
+        fid = r["flow_id"]
+        await flow.async_configure(fid, {"next_step_id": "edit"})
+        r = await flow.async_configure(fid, {"stop": "42"})
+        assert r["step_id"] == "lines"
+        await flow.async_configure(fid, {"lines": ["27", "19"]})
+        await hass.async_block_till_done()
+        assert entry.options["stops"]["42"]["lines"] == ["27", "19"]
+
+
+async def test_existing_entity_survives_upgrade_and_device_is_removed(hass):
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.emt_madrid.coordinator import AlertsCoordinator
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=DATA,
+        options={"stops": {"42": {"name": "Test", "lines": ["27"]}}},
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    legacy = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{entry.entry_id}_stop_42_27",
+        config_entry=entry,
+        suggested_object_id="mi_autobus",
+    )
+    registry.async_update_entity(legacy.entity_id, name="Mi autobús")
+    with (
+        patch.object(Client, "authenticate", return_value="token"),
+        patch.object(Client, "arrivals", return_value={}),
+        patch.object(AlertsCoordinator, "_async_update_data", return_value=[]),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        entity = registry.async_get(legacy.entity_id)
+        assert entity.name == "Mi autobús" and entity.device_id
+        device = dr.async_get(hass).async_get(entity.device_id)
+        assert device.name == "Test (42)"
+        hass.config_entries.async_update_entry(entry, options={"stops": {}})
+        await hass.async_block_till_done()
+        assert registry.async_get(legacy.entity_id) is None
+        assert dr.async_get(hass).async_get(device.id) is None

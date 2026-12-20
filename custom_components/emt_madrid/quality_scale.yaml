@@ -1,0 +1,60 @@
+# Project self-assessment. Official tiers are assigned by Home Assistant Core.
+rules:
+  # Bronze
+  action-setup: {status: exempt, comment: No custom service actions are registered.}
+  appropriate-polling: done  # One arrivals request per stop per minute; RSS every five minutes.
+  brands: {status: todo, comment: Local HACS assets are included. Core branding would require acceptance upstream.}
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done  # CI checks every executable line in config_flow.py.
+  dependency-transparency: {status: todo, comment: Verify upstream build and publication provenance of the XML dependency before proposing inclusion in Core.}
+  docs-actions: {status: exempt, comment: No custom service actions.}
+  docs-conditions: {status: exempt, comment: No custom condition platform.}
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers: done  # README documents the event payload and notification blueprint.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+  # Silver
+  action-exceptions: {status: exempt, comment: No custom service actions.}
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done  # Uses DataUpdateCoordinator transitions.
+  parallel-updates: done
+  reauthentication-flow: done
+  test-coverage: done  # CI requires >95% in each individual module.
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery: {status: exempt, comment: No local equipment or discovery protocol. Only explicitly selected public stops are monitored.}
+  discovery-update-info: {status: exempt, comment: No discoverable network devices.}
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: {status: exempt, comment: The account does not own discoverable stops. Adding a stop is an explicit options change.}
+  entity-category: {status: exempt, comment: All exposed entities are primary transport data. Diagnostics use the diagnostics download.}
+  entity-device-class: done  # Duration for arrival estimates. No class fits the count or service incident events.
+  entity-disabled-by-default: {status: exempt, comment: The account exposes the requested incident features and explicitly opted-in arrivals.}
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues: done  # Authentication failures start the built-in repair flow.
+  stale-devices: done
+  # Platinum
+  async-dependency: done  # Bundled MobilityLabs client uses async aiohttp requests.
+  inject-websession: done
+  strict-typing: done  # Local equivalent: strict mypy on all modules; bundled client ships py.typed.

@@ -11,7 +11,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements-test.txt
-      - run: python -m pytest -q --cov=custom_components.emt_madrid --cov-fail-under=95
+      - run: python -m mypy --strict
+      - run: python -m pytest -q --cov=custom_components.emt_madrid --cov-report=term-missing --cov-report=json --cov-fail-under=95
+      - run: python scripts/check_coverage.py
   hassfest:
     runs-on: ubuntu-latest
     steps:
@@ -24,4 +26,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: brands

@@ -1,7 +1,16 @@
 """Operational counters without credentials, selected locations or incident text."""
 
+from typing import Any
 
-async def async_get_config_entry_diagnostics(hass, entry):
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+
+from . import Runtime
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: ConfigEntry[Runtime]
+) -> dict[str, Any]:
     runtime = entry.runtime_data
     return {
         "configured_stops": len(runtime.stops),

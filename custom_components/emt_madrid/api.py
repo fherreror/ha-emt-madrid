@@ -17,6 +17,8 @@ TIMEOUT = ClientTimeout(total=20)
 class EMTError(Exception):
     """EMT response unavailable or invalid."""
 
+    translation_key = "api_unavailable"
+
 
 class InvalidAuth(EMTError):
     """EMT explicitly rejected the account."""
@@ -29,6 +31,8 @@ class ExpiredSession(EMTError):
 class QuotaExceeded(EMTError):
     """Pause shared API calls after a quota response."""
 
+    translation_key = "quota"
+
 
 class Client:
     def __init__(self, session: ClientSession, email: str, password: str) -> None:
@@ -39,7 +43,9 @@ class Client:
         self.lock = asyncio.Lock()
         self.retry_after = 0.0
 
-    async def request(self, path: str, headers: dict, body: dict | None = None) -> dict:
+    async def request(
+        self, path: str, headers: dict[str, str], body: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         if monotonic() < self.retry_after:
             raise QuotaExceeded("EMT request limit reached")
         try:
@@ -98,7 +104,9 @@ class Client:
             self.token = token
             return token
 
-    async def rows(self, path: str, body: dict | None = None) -> list[dict[str, Any]]:
+    async def rows(
+        self, path: str, body: dict[str, str] | None = None
+    ) -> list[dict[str, Any]]:
         for _ in range(2):
             token = await self.authenticate()
             try:
@@ -106,17 +114,18 @@ class Client:
                 code = str(result.get("code")).lstrip("0")
                 if code == "80":
                     raise ExpiredSession("Invalid session")
-                if code != "" or not isinstance(result.get("data"), list):
+                data = result.get("data")
+                if code != "" or not isinstance(data, list):
                     raise EMTError(f"Unexpected EMT result ({code})")
-                if not all(isinstance(row, dict) for row in result["data"]):
+                if not all(isinstance(row, dict) for row in data):
                     raise EMTError("Unexpected EMT records")
-                return result["data"]
+                return data
             except ExpiredSession:
                 if self.token == token:
                     self.token = None
         raise EMTError("Session renewal failed")
 
-    async def catalog(self) -> dict:
+    async def catalog(self) -> dict[str, dict[str, Any]]:
         day = datetime.now(MADRID).strftime("%Y%m%d")
         rows = await self.rows(f"/v2/transport/busemtmad/lines/info/{day}/")
         try:
@@ -145,7 +154,7 @@ class Client:
         except (KeyError, TypeError, StopIteration) as err:
             raise EMTError("Stop details unavailable") from err
 
-    async def arrivals(self, stop: str) -> dict[str, list[dict]]:
+    async def arrivals(self, stop: str) -> dict[str, list[dict[str, Any]]]:
         rows = await self.rows(
             f"/v2/transport/busemtmad/stops/{quote(stop, safe='')}/arrives/",
             {
@@ -158,7 +167,7 @@ class Client:
                 ).strftime("%Y%m%d"),
             },
         )
-        groups: dict[str, list[dict]] = {}
+        groups: dict[str, list[dict[str, Any]]] = {}
         try:
             for row in rows:
                 for bus in row["Arrive"]:

@@ -58,3 +58,15 @@ Home Assistant reintenta el arranque ante fallos temporales. Si EMT rechaza expr
 
 - [Documentación de la API de EMT Madrid](https://apidocs.emtmadrid.es/)
 - [RSS oficial de incidencias](https://servicios.emtmadrid.es:8443/rss/emtrss.xml)
+
+## Cuenta, dispositivos y alcance
+
+En el menú de la entrada, **Reconfigurar** permite cambiar la contraseña de la misma cuenta. Las paradas, los identificadores de entidad y los nombres personalizados se conservan. Si EMT rechaza la contraseña, Home Assistant también ofrece una reparación.
+
+Cada parada configurada agrupa sus sensores por línea. El dispositivo de servicio **EMT Madrid** reúne el contador de incidencias y el evento. Al quitar una parada se retiran sus sensores y su dispositivo. La integración cubre los autobuses urbanos de EMT Madrid. Metro, Cercanías y autobuses interurbanos utilizan otros servicios.
+
+Las estimaciones pueden faltar al final del servicio o cuando EMT carece de datos del vehículo. Una incidencia puede afectar a una línea en otro tramo del recorrido. Las automatizaciones pueden usar las líneas seleccionadas, el título y el enlace oficial para decidir si te interesa el aviso.
+
+## Desinstalación
+
+En **Ajustes → Dispositivos y servicios → EMT Madrid**, abre el menú de la cuenta y selecciona **Eliminar**. Esto elimina sus entidades y el registro local de incidencias conocidas. Si creaste una automatización desde el plano de notificaciones, puedes eliminarla en **Automatizaciones y escenas**. Para retirar los archivos del componente, desinstálalo desde HACS y reinicia Home Assistant.
