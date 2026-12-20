@@ -2,14 +2,35 @@
 
 Consulta la espera de los dos próximos autobuses por línea y recibe incidencias de las líneas que sigues. Integración comunitaria para EMT Madrid MobilityLabs. Requiere una cuenta activada en MobilityLabs y Home Assistant 2025.10 o posterior.
 
-## Instalación y configuración
+## Instalación desde HACS
 
-1. En HACS, abre **Repositorios personalizados**, añade `https://github.com/fherreror/ha-emt-madrid` como **Integración**, descarga EMT Madrid y reinicia Home Assistant.
-2. En **Ajustes → Dispositivos y servicios → Añadir integración**, busca **EMT Madrid** e introduce el correo y la contraseña de tu cuenta [MobilityLabs](https://mobilitylabs.emtmadrid.es/).
-3. En la entrada de la cuenta, pulsa **Configurar → Añadir parada**. Elige la línea de búsqueda, su destino y la parada por número y nombre. Marca las líneas que quieras seguir en esa parada.
-4. Usa **Configurar** para añadir otras paradas, cambiar su selección o quitar una parada. Buscar la misma parada desde otra línea permite editarla.
+En HACS, abre **Repositorios personalizados**, añade `https://github.com/fherreror/ha-emt-madrid` como **Integración**, descarga **EMT Madrid** y reinicia Home Assistant.
 
 El componente usa el dominio `emt_madrid`. Si tienes otra integración con ese dominio, guarda una copia de tu configuración y retira su plataforma YAML antes de instalar esta. Las antiguas entidades requieren reasignación en paneles y automatizaciones. La instalación nueva se configura enteramente desde la interfaz.
+
+## Configuración desde la interfaz
+
+### Conectar la cuenta
+
+En **Ajustes → Dispositivos y servicios → Añadir integración**, busca **EMT Madrid**. Introduce el correo y la contraseña de tu cuenta activada de [EMT MobilityLabs](https://mobilitylabs.emtmadrid.es/). Al terminar verás una entrada con tu correo. Desde ella puedes gestionar varias paradas.
+
+### Añadir una parada y elegir sus sensores
+
+1. Abre la entrada de EMT Madrid y pulsa **Configurar → Añadir parada**.
+2. En **Buscar línea**, elige una línea que pase por la zona, por ejemplo, el **27**.
+3. En **Dirección a**, elige el destino final del sentido en el que viajas, por ejemplo, **Plaza de Castilla**.
+4. En **Número y nombre**, selecciona tu parada. Aparecen en el orden del recorrido. Usa el número para distinguir dos paradas con el mismo nombre.
+5. En **Líneas que quieres seguir**, marca una o varias líneas y guarda la selección. Se ofrecen todas las líneas que EMT asocia a ese número de parada. Puedes desmarcar la línea con la que empezaste la búsqueda.
+
+Por ejemplo, si buscas por el **27** y en la parada elegida aparecen **19**, **27** y **45**, puedes marcar solo **19** y **27**. Home Assistant crea dos sensores de llegadas. Abre uno para consultar los minutos hasta el primer autobús y el atributo `next_bus` para el segundo. La selección también determina las líneas incluidas en los avisos de incidencias.
+
+### Modificar la selección
+
+- **Configurar → Cambiar líneas de una parada** permite marcar y desmarcar líneas de una parada guardada.
+- Para añadir el trayecto de vuelta, vuelve a **Añadir parada**, elige el otro destino y selecciona la parada en la que subirás. Si eliges un número que ya tenías guardado, se abre la selección de esa misma parada.
+- **Configurar → Eliminar parada** retira sus sensores. Una línea sigue contando para los avisos si también la sigues en otra parada.
+
+El sensor de incidencias y la entidad de evento se crean con la cuenta. Para recibir los avisos en tu teléfono, sigue el apartado [Notificaciones en el móvil](#notificaciones-en-el-móvil).
 
 ## Entidades y actualizaciones
 
