@@ -523,6 +523,12 @@ async def test_existing_entity_survives_upgrade_and_device_is_removed(hass):
         assert entity.name == "Mi autobús" and entity.device_id
         device = dr.async_get(hass).async_get(entity.device_id)
         assert device.name == "Test (42)"
+        parent = dr.async_get(hass).async_get(device.via_device_id)
+        assert parent.identifiers == {(DOMAIN, entry.entry_id)}
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert registry.async_get(legacy.entity_id).device_id == device.id
+        assert dr.async_get(hass).async_get(device.id).via_device_id == parent.id
         hass.config_entries.async_update_entry(entry, options={"stops": {}})
         await hass.async_block_till_done()
         assert registry.async_get(legacy.entity_id) is None
