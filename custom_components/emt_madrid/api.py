@@ -105,7 +105,11 @@ class Client:
             return token
 
     async def rows(
-        self, path: str, body: dict[str, str] | None = None
+        self,
+        path: str,
+        body: dict[str, str] | None = None,
+        *,
+        allow_empty_arrivals: bool = False,
     ) -> list[dict[str, Any]]:
         for _ in range(2):
             token = await self.authenticate()
@@ -115,6 +119,14 @@ class Client:
                 if code == "80":
                     raise ExpiredSession("Invalid session")
                 data = result.get("data")
+                if (
+                    allow_empty_arrivals
+                    and code == "1"
+                    and isinstance(data, list)
+                    and data
+                    and all(isinstance(row, dict) and row.get("Arrive") == [] for row in data)
+                ):
+                    return []
                 if code != "" or not isinstance(data, list):
                     raise EMTError(f"Unexpected EMT result ({code})")
                 if not all(isinstance(row, dict) for row in data):
@@ -166,12 +178,14 @@ class Client:
                     MADRID
                 ).strftime("%Y%m%d"),
             },
+            allow_empty_arrivals=True,
         )
         groups: dict[str, list[dict[str, Any]]] = {}
         try:
             for row in rows:
                 for bus in row["Arrive"]:
-                    if bus.get("estimateArrive") is None:
+                    estimate = bus.get("estimateArrive")
+                    if estimate is None or str(estimate) == "888888":
                         continue
                     groups.setdefault(str(bus["line"]), []).append(bus)
             for buses in groups.values():
