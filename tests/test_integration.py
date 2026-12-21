@@ -78,6 +78,27 @@ async def test_renew_and_sort():
     assert client.token == "new"
 
 
+async def test_night_arrivals():
+    client = Client(None, **DATA)
+    client.token = "valid"
+    empty = {"code": "01", "data": [{"Arrive": []}]}
+    night_bus = {"line": "N14", "estimateArrive": 1548}
+    client.request = AsyncMock(
+        side_effect=[
+            empty,
+            {"code": "00", "data": [{"Arrive": [night_bus, {**night_bus, "estimateArrive": 888888}]}]},
+            empty,
+            {"code": "01", "data": [{}]},
+        ]
+    )
+    assert await client.arrivals("87") == {}
+    assert await client.arrivals("1184") == {"N14": [night_bus]}
+    with pytest.raises(EMTError):
+        await client.catalog()
+    with pytest.raises(EMTError):
+        await client.arrivals("87")
+
+
 def test_notice():
     notice = parse_feed(FEED)["a"]
     assert notice["description"] == "Road closure"
