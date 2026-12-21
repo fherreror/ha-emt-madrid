@@ -62,6 +62,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[Runtime]) ->
                 device.id, remove_config_entry_id=entry.entry_id
             )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if stop_ids:
+        parent = devices.async_get_or_create(
+            config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.entry_id)}
+        )
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+            if device.identifiers.intersection(stop_ids) and device.via_device_id != parent.id:
+                devices.async_update_device(device.id, via_device_id=parent.id)
     await asyncio.gather(
         alerts.async_refresh(), *(coord.async_refresh() for coord in stops.values())
     )

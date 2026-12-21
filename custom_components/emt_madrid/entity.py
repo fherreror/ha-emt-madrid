@@ -21,5 +21,4 @@ def stop_device(entry_id: str, stop: str, name: str) -> DeviceInfo:
         entry_type=DeviceEntryType.SERVICE,
         manufacturer="EMT Madrid",
         name=f"{name} ({stop})",
-        via_device=(DOMAIN, entry_id),
     )
